@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نبرد هوش (آنلاین) - طیب زارعی</title>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.3/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --p1-color: #3b82f6;
+            --p2-color: #ef4444;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg-gradient); color: #fff;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 100vh; overflow: hidden; position: relative;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+        @keyframes pulse-timer { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 10; transition: opacity 0.3s ease, visibility 0.3s; padding: 20px;
+        }
+        .screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; z-index: -1; }
+
+        .title-container { text-align: center; margin-bottom: 30px; animation: fadeIn 0.6s ease-out; }
+        h1 { font-size: 2.8rem; margin-bottom: 10px; background: linear-gradient(to right, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .designer-badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.1); padding: 6px 16px; border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.2); color: #cbd5e1; font-size: 1rem; }
+        .designer-badge span { color: var(--warning); font-weight: bold; font-size: 1.1rem; }
+
+        .glass-box {
+            background: var(--glass-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border); padding: 25px; border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4); display: flex; flex-direction: column; gap: 15px;
+            width: 100%; max-width: 350px; animation: fadeIn 0.6s ease-out 0.1s both;
+        }
+
+        .btn { padding: 14px; font-size: 1.1rem; font-weight: bold; color: white; background: var(--p1-color); border: none; border-radius: 12px; cursor: pointer; transition: all 0.2s ease; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); }
+        .btn:hover { background: #2563eb; transform: translateY(-2px); }
+        .btn-join { background: var(--success); box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3); }
+        .btn-join:hover { background: #059669; }
+        .btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+        .divider { display: flex; align-items: center; text-align: center; color: #64748b; font-size: 0.9rem; }
+        .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid #334155; }
+        .divider::before { margin-left: 10px; }
+        .divider::after { margin-right: 10px; }
+
+        input {
+            padding: 15px; border-radius: 12px; border: 2px solid #334155; background: rgba(30, 41, 59, 0.7);
+            color: var(--warning); font-family: inherit; text-align: center; font-size: 1.6rem;
+            letter-spacing: 5px; direction: ltr; font-weight: bold; transition: border-color 0.3s;
+        }
+        input:focus { outline: none; border-color: var(--p1-color); }
+        input::placeholder { font-size: 1rem; letter-spacing: normal; color: #475569; }
+
+        .code-container { display: flex; flex-direction: column; align-items: center; background: rgba(0,0,0,0.3); border: 2px dashed #475569; border-radius: 16px; padding: 15px; width: 100%; }
+        #room-code-display { font-size: 3rem; font-weight: bold; letter-spacing: 8px; color: var(--warning); direction: ltr; margin-bottom: 10px; text-shadow: 0 0 20px rgba(251, 191, 36, 0.3); }
+        .copy-btn { background: #334155; color: #cbd5e1; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; transition: background 0.2s; display: flex; align-items: center; gap: 5px; }
+        .copy-btn:hover { background: #475569; color: white; }
+
+        #game-ui { display: flex; flex-direction: column; justify-content: flex-start; padding-top: 20px; width: 100%; max-width: 500px; height: 100%; }
+        .header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 10px; }
+        
+        .player-score { display: flex; flex-direction: column; align-items: center; padding: 5px 15px; border-radius: 15px; background: var(--glass-bg); border: 2px solid transparent; transition: all 0.3s; backdrop-filter: blur(5px); min-width: 80px; position: relative;}
+        .player-name { font-size: 0.8rem; color: #94a3b8; font-weight: bold; margin-bottom: 2px; }
+        .player-points { font-size: 1.4rem; font-weight: bold; }
+        .p1-text { color: #60a5fa; }
+        .p2-text { color: #f87171; }
+        .you-tag { position: absolute; top: -10px; background: var(--warning); color: #0f172a; font-size: 0.65rem; padding: 2px 8px; border-radius: 10px; font-weight: bold; display: none; }
+        .is-you .you-tag { display: block; }
+
+        .timer-container { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 3px solid var(--warning); box-shadow: 0 0 15px rgba(251, 191, 36, 0.3); transition: all 0.3s; }
+        .timer-container.warning { border-color: var(--danger); box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); animation: pulse-timer 1s infinite; }
+        #timer-text { font-size: 1.5rem; font-weight: bold; color: var(--warning); }
+        .timer-container.warning #timer-text { color: var(--danger); }
+
+        .question-box { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 25px 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 20px; min-height: 140px; display: flex; align-items: center; justify-content: center; width: 100%; }
+        #question-text { font-size: 1.2rem; line-height: 1.6; font-weight: bold; }
+
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+        .option-btn { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 15px 10px; border-radius: 12px; font-size: 1rem; cursor: pointer; transition: all 0.2s; text-align: center; font-family: inherit; }
+        .option-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); transform: scale(1.02); }
+        .option-btn.correct { background: var(--success) !important; border-color: var(--success); }
+        .option-btn.wrong { background: var(--danger) !important; border-color: var(--danger); animation: shake 0.4s; }
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+        .option-btn.correct:disabled, .option-btn.wrong:disabled { opacity: 1; }
+
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); padding: 12px 25px; border-radius: 50px; color: white; font-weight: bold; font-size: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.3); transition: transform 0.3s ease; z-index: 4000; white-space: nowrap; }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+        .toast-error { background: var(--danger); }
+        .toast-success { background: var(--success); }
+        .toast-info { background: var(--p1-color); }
+    </style>
+</head>
+<body>
+
+    <div id="lobby-screen" class="screen">
+        <div class="title-container">
+            <h1>نبرد هوش</h1>
+            <div class="designer-badge">طراح بازی: <span>طیب زارعی</span></div>
+        </div>
+        <div class="glass-box">
+            <button class="btn" id="create-btn">ساخت بازی (میزبان)</button>
+            <div class="divider">یا</div>
+            <input type="text" id="join-code" placeholder="کد ۵ رقمی" maxlength="5" inputmode="numeric">
+            <button class="btn btn-join" id="join-btn">ورود به بازی (مهمان)</button>
+        </div>
+    </div>
+
+    <div id="waiting-screen" class="screen hidden">
+        <div class="title-container"><h1 style="font-size: 2rem;">در انتظار حریف...</h1></div>
+        <div class="glass-box" style="align-items: center;">
+            <p style="color: #cbd5e1;">کد اتاق را برای دوست خود بفرستید:</p>
+            <div class="code-container">
+                <div id="room-code-display">-----</div>
+                <button class="copy-btn" id="copy-code-btn">
+                    <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M4 1.5H3a2 2 0 0 0-2 2V14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3.5a2 2 0 0 0-2-2h-1v1h1a1 1 0 0 1 1 1V14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1h1v-1z"/><path d="M9.5 1a.5.5 0 0 1 .5.5v1a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5v-1a.5.5 0 0 1 .5-.5h3zm-3-1A1.5 1.5 0 0 0 5 1.5v1A1.5 1.5 0 0 0 6.5 4h3A1.5 1.5 0 0 0 11 2.5v-1A1.5 1.5 0 0 0 9.5 0h-3z"/></svg>
+                    کپی کد
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-ui" class="screen hidden">
+        <div class="header">
+            <div class="player-score" id="p1-box">
+                <div class="you-tag">شما</div>
+                <span class="player-name">میزبان</span>
+                <span class="player-points p1-text" id="p1-score">0</span>
+            </div>
+            <div class="timer-container" id="timer-container"><span id="timer-text">30</span></div>
+            <div class="player-score" id="p2-box">
+                <div class="you-tag">شما</div>
+                <span class="player-name">مهمان</span>
+                <span class="player-points p2-text" id="p2-score">0</span>
+            </div>
+        </div>
+        <div class="question-box"><div id="question-text">در حال بارگذاری سوال...</div></div>
+        <div class="options-grid" id="options-container"></div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        // --- بانک سوالات ---
+        const questionsBank = [
+            { q: "چه چیزی است که هر چه بیشتر از آن برداری، بزرگ‌تر می‌شود؟", options: ["چاه", "کوه", "سایه", "آتش"], answer: 0 },
+            { q: "مردی در طبقه دهم ساختمانی زندگی می‌کند. هر روز سوار آسانسور می‌شود، به طبقه هفتم می‌رود و از پله‌ها بالا می‌رود. چرا؟", options: ["ورزش کند", "از آسانسور می‌ترسد", "قدش کوتاه است", "آسانسور خراب است"], answer: 2 },
+            { q: "دو نفر در حال بازی شطرنج هستند. ۵ بازی انجام می‌دهند. هر کدام ۳ بار برنده می‌شوند. چطور ممکن است؟", options: ["تساوی کردند", "با هم بازی نمی‌کردند", "یکی تقلب کرد", "غیرممکن است"], answer: 1 },
+            { q: "اگر شما در یک مسابقه دویدن، از نفر دوم جلو بزنید، در چه جایگاهی قرار می‌گیرید؟", options: ["اول", "دوم", "سوم", "آخر"], answer: 1 },
+            { q: "چه چیزی است که می‌تواند پر شود اما هرگز خالی نمی‌شود؟", options: ["استخر", "قلب", "تاریکی", "قوری"], answer: 1 },
+            { q: "پدر مریم سه دختر دارد: هانا، مانا و ... دختر سوم چه نام دارد؟", options: ["سارا", "مریم", "مینا", "زهرا"], answer: 1 },
+            { q: "چیزی است که وقتی به آن نیاز دارید، آن را دور می‌اندازید و وقتی به آن نیاز ندارید، آن را برمی‌دارید؟", options: ["سنگ", "لنگر", "چتر", "کفش"], answer: 1 },
+            { q: "کدام کلمه در زبان فارسی همیشه غلط تایپ می‌شود؟", options: ["غلط", "اشتباه", "خطا", "درست"], answer: 0 },
+            { q: "ماهی چه چیزی نمی‌تواند بخورد؟", options: ["علف", "طعمه", "ماهی دیگر", "هیچکدام"], answer: 1 },
+            { q: "یک گلدان داریم با ۵ گل. اگر ۳ گل را بچینیم، چند گل باقی می‌ماند؟", options: ["۲", "۵", "۳", "۰"], answer: 1 },
+            { q: "چه چیزی هرگز سوال می‌پرسد اما منتظر جواب نمی‌ماند؟", options: ["پلیس", "تلفن", "معلم", "کودک"], answer: 1 },
+            { q: "زمانی که من جوان بودم، موهایم سفید بود. الان که پیر شده‌ام، موهایم سیاه است. من چه هستم؟", options: ["ماه", "خورشید", "شب", "روز"], answer: 0 },
+            { q: "چیزی است که می‌شود آن را شکست، بدون اینکه به آن دست زد؟", options: ["قول", "شیشه", "چوب", "سنگ"], answer: 0 },
+            { q: "هر چه از آن بیشتر برداری، بزرگتر می‌شود، آن چیست؟", options: ["چاله", "کوه", "کتاب", "چاه"], answer: 0 },
+            { q: "مردی بدون چتر در زیر باران شدید راه می‌رود، اما موی سرش خیس نمی‌شود. چرا؟", options: ["کلاه دارد", "باران نمی‌بارد", "طاس است", "زیر سقف است"], answer: 2 },
+            { q: "کدامیک سنگین‌تر است: یک کیلو پَر یا یک کیلو آهن؟", options: ["پَر", "آهن", "هر دو برابرند", "بستگی دارد"], answer: 2 },
+            { q: "چه چیزی وقتی سر و تهش را بگیری، وسطش باقی می‌ماند؟", options: ["خط کش", "کلمات", "کوه", "دریا"], answer: 1 },
+            { q: "چیزی است که در دریا نیست، در جنگل نیست، اما در شهر فراوان است؟", options: ["درخت", "سنگ", "ساختمان", "ماهی"], answer: 2 },
+            { q: "کدام ماه در سال ۲۸ روز دارد؟", options: ["فوریه", "همه ماه‌ها", "فروردین", "دسامبر"], answer: 1 },
+            { q: "چه چیزی می‌تواند در جیب شما باشد ولی جیبتان را پر نکند؟", options: ["سوراخ", "باد", "هوا", "سکه"], answer: 0 }
+        ];
+
+        // تنظیمات پیشرفته برای عبور از فایروال
+        const peerConfig = {
+            config: {
+                'iceServers': [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' },
+                    { urls: 'stun:stun3.l.google.com:19302' },
+                    { urls: 'stun:stun4.l.google.com:19302' },
+                    { urls: 'stun:global.stun.twilio.com:3478' }
+                ]
+            }
+        };
+
+        let peer = null;
+        let conn = null;
+        let isHost = false;
+        let myPlayerId = 0; 
+
+        let currentQuestion = null;
+        let usedQuestions = [];
+        let p1Score = 0, p2Score = 0;
+        let timerInterval = null;
+        let timeLeft = 30;
+        let hasAnswered = false; 
+        let roundOver = false;   
+
+        const lobbyScreen = document.getElementById('lobby-screen');
+        const waitingScreen = document.getElementById('waiting-screen');
+        const gameUI = document.getElementById('game-ui');
+        const roomCodeDisplay = document.getElementById('room-code-display');
+        const copyCodeBtn = document.getElementById('copy-code-btn');
+        const createBtn = document.getElementById('create-btn');
+        const joinBtn = document.getElementById('join-btn');
+        const joinCodeInput = document.getElementById('join-code');
+        const qText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const p1ScoreEl = document.getElementById('p1-score');
+        const p2ScoreEl = document.getElementById('p2-score');
+        const p1Box = document.getElementById('p1-box');
+        const p2Box = document.getElementById('p2-box');
+        const timerText = document.getElementById('timer-text');
+        const timerContainer = document.getElementById('timer-container');
+        const toastEl = document.getElementById('toast');
+
+        joinCodeInput.addEventListener('input', function(e) { this.value = this.value.replace(/[^0-9]/g, ''); });
+
+        function showToast(message, type) {
+            toastEl.innerText = message;
+            toastEl.className = `show ${type}`;
+            setTimeout(() => { toastEl.classList.remove('show'); }, 3000);
+        }
+
+        // ==========================================
+        // منطق اتصال
+        // ==========================================
+        
+        function createRoom() {
+            isHost = true;
+            myPlayerId = 1;
+            createBtn.innerText = "در حال ساخت...";
+            createBtn.disabled = true;
+            
+            const shortCode = Math.floor(10000 + Math.random() * 90000).toString();
+            peer = new Peer(shortCode, peerConfig);
+            
+            peer.on('open', (id) => {
+                roomCodeDisplay.innerText = id;
+                lobbyScreen.classList.add('hidden');
+                waitingScreen.classList.remove('hidden');
+            });
+
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id') {
+                    createRoom(); 
+                } else {
+                    showToast("خطای شبکه! اینترنت را بررسی کنید.", "toast-error");
+                    createBtn.innerText = "ساخت بازی (میزبان)";
+                    createBtn.disabled = false;
+                }
+            });
+
+            peer.on('connection', (connection) => {
+                conn = connection;
+                setupConnection();
+            });
+        }
+
+        function joinRoom() {
+            const code = joinCodeInput.value.trim();
+            if (code.length !== 5) return showToast("کد باید ۵ رقمی باشد", "toast-error");
+            
+            isHost = false;
+            myPlayerId = 2;
+            joinBtn.innerText = "در حال اتصال...";
+            joinBtn.disabled = true;
+            
+            // تایمر 15 ثانیه‌ای برای جلوگیری از انتظار بی‌پایان
+            let timeoutId = setTimeout(() => {
+                if (!conn || !conn.open) {
+                    showToast("اتصال برقرار نشد. فایروال یا اینترنت شما WebRTC را مسدود کرده است.", "toast-error");
+                    joinBtn.innerText = "ورود به بازی (مهمان)";
+                    joinBtn.disabled = false;
+                    if(peer) peer.destroy();
+                }
+            }, 15000);
+
+            peer = new Peer(null, peerConfig); 
+            
+            peer.on('open', () => {
+                conn = peer.connect(code, { reliable: true }); // استفاده از حالت reliable برای اطمینان از رسیدن پیام‌ها
+                
+                conn.on('open', () => {
+                    clearTimeout(timeoutId);
+                    setupConnection();
+                });
+                
+                conn.on('error', (err) => {
+                    clearTimeout(timeoutId);
+                    showToast("اتصال ناموفق! کد را بررسی کنید.", "toast-error");
+                    joinBtn.innerText = "ورود به بازی (مهمان)";
+                    joinBtn.disabled = false;
+                });
+            });
+            
+            peer.on('error', (err) => {
+                clearTimeout(timeoutId);
+                showToast("خطا در اتصال! مطمئن شوید میزبان آنلاین است.", "toast-error");
+                joinBtn.innerText = "ورود به بازی (مهمان)";
+                joinBtn.disabled = false;
+            });
+        }
+
+        copyCodeBtn.addEventListener('click', () => {
+            const code = roomCodeDisplay.innerText;
+            if (code !== '-----') {
+                navigator.clipboard.writeText(code).then(() => showToast("کد کپی شد!", "toast-success"));
+            }
+        });
+
+        function setupConnection() {
+            conn.on('data', (data) => {
+                switch(data.type) {
+                    case 'start_game': startGameUI(); break;
+                    case 'new_question': renderQuestion(data.question); break;
+                    case 'player_answered': if (isHost) processAnswer(data.answerIndex, data.playerId); break;
+                    case 'round_result': showResult(data.correctIndex, data.answerer, data.isCorrect, data.p1, data.p2); break;
+                    case 'timer_tick': 
+                        if (!isHost) { 
+                            timeLeft = data.time; 
+                            updateTimerUI(); 
+                        } 
+                        break;
+                }
+            });
+            
+            conn.on('close', () => {
+                showToast("حریف از بازی خارج شد!", "toast-error");
+                setTimeout(() => location.reload(), 2000);
+            });
+
+            if (isHost) {
+                startGameUI();
+                conn.send({ type: 'start_game' });
+                nextQuestion();
+            }
+        }
+
+        // ==========================================
+        // منطق بازی
+        // ==========================================
+
+        function startGameUI() {
+            lobbyScreen.classList.add('hidden');
+            waitingScreen.classList.add('hidden');
+            gameUI.classList.remove('hidden');
+            
+            if (myPlayerId === 1) p1Box.classList.add('is-you');
+            if (myPlayerId === 2) p2Box.classList.add('is-you');
+
+            p1Score = 0; p2Score = 0;
+            p1ScoreEl.innerText = p1Score;
+            p2ScoreEl.innerText = p2Score;
+        }
+
+        function nextQuestion() {
+            if (!isHost) return;
+
+            if (usedQuestions.length === questionsBank.length) usedQuestions = []; 
+            
+            let randomIndex;
+            do { randomIndex = Math.floor(Math.random() * questionsBank.length); } 
+            while (usedQuestions.includes(randomIndex));
+
+            usedQuestions.push(randomIndex);
+            const question = questionsBank[randomIndex];
+            
+            // ارسال همزمان سوال به مهمان
+            conn.send({ type: 'new_question', question: question });
+            // نمایش روی صفحه میزبان
+            renderQuestion(question);
+        }
+
+        // این تابع روی هر دو دستگاه اجرا می‌شود
+        function renderQuestion(question) {
+            currentQuestion = question;
+            hasAnswered = false;
+            roundOver = false;
+            
+            qText.innerText = question.q;
+            optionsContainer.innerHTML = '';
+            
+            question.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt;
+                btn.onclick = () => submitAnswer(index);
+                optionsContainer.appendChild(btn);
+            });
+
+            timeLeft = 30;
+            updateTimerUI();
+            
+            if (timerInterval) clearInterval(timerInterval);
+            
+            // شروع تایمر همزمان
+            timerInterval = setInterval(() => {
+                if (roundOver) { clearInterval(timerInterval); return; }
+                
+                timeLeft--;
+                
+                // سینک کردن زمان برای مهمان
+                if (isHost && timeLeft % 2 === 0) {
+                     conn.send({ type: 'timer_tick', time: timeLeft });
+                }
+                
+                updateTimerUI();
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    if (!roundOver && isHost) handleTimeout();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            timerText.innerText = timeLeft;
+            if (timeLeft <= 5) timerContainer.classList.add('warning');
+            else timerContainer.classList.remove('warning');
+        }
+
+        function submitAnswer(index) {
+            if (roundOver || hasAnswered) return;
+            
+            hasAnswered = true;
+            // قفل کردن دکمه‌ها برای شخصی که جواب داده
+            Array.from(optionsContainer.children).forEach(btn => btn.disabled = true);
+
+            if (isHost) {
+                processAnswer(index, myPlayerId);
+            } else {
+                conn.send({ type: 'player_answered', answerIndex: index, playerId: myPlayerId });
+            }
+        }
+
+        // این تابع فقط روی دستگاه میزبان اجرا می‌شود
+        function processAnswer(answerIndex, playerId) {
+            if (roundOver) return;
+            roundOver = true;
+            clearInterval(timerInterval);
+
+            const isCorrect = answerIndex === currentQuestion.answer;
+            let p1New = p1Score;
+            let p2New = p2Score;
+
+            if (playerId === 1) {
+                if (isCorrect) p1New += 10; else p1New = Math.max(0, p1New - 5);
+            } else {
+                if (isCorrect) p2New += 10; else p2New = Math.max(0, p2New - 5);
+            }
+
+            // ارسال نتیجه نهایی به مهمان
+            conn.send({ type: 'round_result', correctIndex: currentQuestion.answer, answerer: playerId, isCorrect: isCorrect, p1: p1New, p2: p2New });
+            // نمایش نتیجه روی میزبان
+            showResult(currentQuestion.answer, playerId, isCorrect, p1New, p2New);
+        }
+
+        // فقط میزبان (در صورت اتمام زمان)
+        function handleTimeout() {
+            roundOver = true;
+            clearInterval(timerInterval);
+            conn.send({ type: 'round_result', correctIndex: currentQuestion.answer, answerer: 0, isCorrect: false, p1: p1Score, p2: p2Score });
+            showResult(currentQuestion.answer, 0, false, p1Score, p2Score);
+        }
+
+        // این تابع هم روی میزبان و هم مهمان اجرا می‌شود
+        function showResult(correctIndex, answerer, isCorrect, p1, p2) {
+            roundOver = true;
+            clearInterval(timerInterval);
+            
+            p1Score = p1;
+            p2Score = p2;
+            p1ScoreEl.innerText = p1Score;
+            p2ScoreEl.innerText = p2Score;
+
+            // هایلایت کردن جواب درست
+            Array.from(optionsContainer.children).forEach((btn, i) => {
+                btn.disabled = true;
+                if (i === correctIndex) btn.classList.add('correct');
+            });
+
+            // نمایش پیام مناسب
+            if (answerer === 0) showToast("زمان تمام شد!", "toast-error");
+            else if (isCorrect) showToast(answerer === 1 ? "میزبان درست جواب داد! (+10)" : "مهمان درست جواب داد! (+10)", "toast-success");
+            else showToast(answerer === 1 ? "میزبان اشتباه جواب داد! (-5)" : "مهمان اشتباه جواب داد! (-5)", "toast-error");
+
+            // بعد از 3 ثانیه سوال بعدی (فقط میزبان دستور میدهد)
+            setTimeout(() => { if (isHost) nextQuestion(); }, 3000);
+        }
+
+        createBtn.addEventListener('click', createRoom);
+        joinBtn.addEventListener('click', joinRoom);
+        joinCodeInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') joinRoom(); });
+    </script>
+</body>
+                                                                    </html>
